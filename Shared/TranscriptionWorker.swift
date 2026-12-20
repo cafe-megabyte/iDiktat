@@ -7,8 +7,6 @@ final class TranscriptionWorker: @unchecked Sendable {
     private let queue: DispatchQueue
     /// Only touched on `queue`.
     private var transcriber: ParakeetTranscriber?
-    /// Decoder context of the current dictation. Only touched on `queue`.
-    private var state: ParakeetTranscriber.State?
 
     init(label: String) {
         queue = DispatchQueue(label: label, qos: .userInitiated)
@@ -29,22 +27,18 @@ final class TranscriptionWorker: @unchecked Sendable {
     func unload() {
         queue.async {
             self.transcriber = nil
-            self.state = nil
         }
     }
 
-    /// Starts a new dictation, so the next piece is decoded without the previous dictation's context.
-    func beginDictation() {
-        queue.async { self.state = try? self.transcriber?.makeState() }
-    }
-
-    /// Transcribes one piece (at most 15 s) of the current dictation.
-    func transcribe(_ samples: [Float], completion: @escaping (Result<String, Error>) -> Void) {
+    /// Transcribes one piece of a dictation. The first piece's text has no leading space.
+    func transcribe(_ piece: DictationSegmenter.Piece, completion: @escaping (Result<String, Error>) -> Void) {
         queue.async {
             let result: Result<String, Error>
-            if let transcriber = self.transcriber, var state = self.state {
-                result = Result { try transcriber.transcribe(samples, state: &state) }
-                self.state = state
+            if let transcriber = self.transcriber {
+                result = Result {
+                    let text = try transcriber.transcribe(piece.samples, keeping: piece.keptFrames)
+                    return piece.isFirst ? String(text.drop(while: { $0 == " " })) : text
+                }
             } else {
                 result = .failure(ParakeetTranscriber.TranscriberError.notReady)
             }

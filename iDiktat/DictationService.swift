@@ -121,7 +121,6 @@ final class DictationService: ObservableObject {
         segmenter = DictationSegmenter()
         pendingSegments = 0
         capturedSamples = 0
-        worker.beginDictation()
         bridgeState = AppBridge.State(dictation: id, phase: .listening, heartbeat: Date())
         publish()
     }
@@ -153,10 +152,10 @@ final class DictationService: ObservableObject {
         pendingSegments = 0
     }
 
-    private func transcribe(_ samples: [Float]) {
+    private func transcribe(_ piece: DictationSegmenter.Piece) {
         let generation = generation
         pendingSegments += 1
-        worker.transcribe(samples) { [weak self] result in
+        worker.transcribe(piece) { [weak self] result in
             MainActor.assumeIsolated { self?.finishedSegment(result, generation: generation) }
         }
     }

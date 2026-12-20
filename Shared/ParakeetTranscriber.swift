@@ -7,8 +7,10 @@ import Foundation
 /// app bundle; this type contains no networking code and never downloads anything.
 ///
 /// The model works on fixed 15-second windows of 16 kHz mono audio. Longer recordings are
-/// transcribed window by window with `transcribe(_:state:)`; passing the same `State` keeps
-/// the decoder's language context across windows.
+/// transcribed as overlapping windows (see `DictationSegmenter`): `transcribe(_:keeping:)` returns
+/// only the text of the frames in the middle that belong to the piece. Each window starts with a
+/// fresh decoder. Carrying the decoder state from one window into the next made the model drop
+/// the first words of the next window.
 ///
 /// Decoding follows the greedy TDT algorithm used by FluidAudio (Apache-2.0), see
 /// THIRD_PARTY_NOTICES.md.
@@ -35,14 +37,12 @@ final class ParakeetTranscriber: @unchecked Sendable {
         }
     }
 
-    /// Decoder state carried from one window to the next within a dictation.
-    struct State {
-        fileprivate var hidden: MLMultiArray
-        fileprivate var cell: MLMultiArray
+    /// Decoder state within one window.
+    private struct State {
+        var hidden: MLMultiArray
+        var cell: MLMultiArray
         /// Prediction-network output for the last emitted token (or the start symbol).
-        fileprivate var predictorOutput: MLMultiArray?
-        /// True until the first text of this dictation has been produced.
-        fileprivate(set) var isAtStart = true
+        var predictorOutput: MLMultiArray?
     }
 
     private let preprocessor: MLModel
@@ -87,7 +87,7 @@ final class ParakeetTranscriber: @unchecked Sendable {
         allowed = pieces.map(Self.isGermanOrEnglish)
     }
 
-    func makeState() throws -> State {
+    private func makeState() throws -> State {
         let hidden = try MLMultiArray(shape: [2, 1, NSNumber(value: decoderHidden)], dataType: .float32)
         let cell = try MLMultiArray(shape: [2, 1, NSNumber(value: decoderHidden)], dataType: .float32)
         hidden.fill(0)
@@ -95,9 +95,11 @@ final class ParakeetTranscriber: @unchecked Sendable {
         return State(hidden: hidden, cell: cell)
     }
 
-    /// Transcribes up to 15 s of 16 kHz mono audio in the range -1...1.
-    /// Returns the text of this window; a leading space marks a word boundary to the previous window.
-    func transcribe(_ samples: [Float], state: inout State) throws -> String {
+    /// Transcribes up to 15 s of 16 kHz mono audio in the range -1...1 and returns the text of the
+    /// encoder frames in `kept` (80 ms each). The audio before them is decoded too, so the decoder
+    /// knows the words leading up to the piece, but its text is dropped; the audio after them only
+    /// gives the encoder context. A leading space marks a word boundary to the text before.
+    func transcribe(_ samples: [Float], keeping kept: Range<Int>) throws -> String {
         let count = min(samples.count, Self.windowSamples)
         guard count >= Self.samplesPerFrame else { return "" }
 
@@ -121,22 +123,19 @@ final class ParakeetTranscriber: @unchecked Sendable {
         let usableFrames = min(encodedLength, frames.shape[2].intValue, (count + Self.samplesPerFrame - 1) / Self.samplesPerFrame)
 
         // 3. Greedy TDT decoding.
-        let tokens = try decode(frames: frames, frameCount: usableFrames, state: &state)
-        var text = tokens.map { pieces[$0] }
+        let tokens = try decode(frames: frames, frameCount: usableFrames, kept: kept)
+        return tokens.map { pieces[$0] }
             .filter { !($0.hasPrefix("<") && $0.hasSuffix(">")) }
             .joined()
             .replacingOccurrences(of: "\u{2581}", with: " ")
-        if state.isAtStart {
-            text = String(text.drop(while: { $0 == " " }))
-            if !text.isEmpty { state.isAtStart = false }
-        }
-        return text
     }
 
     // MARK: - TDT decoding
 
-    private func decode(frames: MLMultiArray, frameCount: Int, state: inout State) throws -> [Int] {
-        guard frameCount > 0 else { return [] }
+    private func decode(frames: MLMultiArray, frameCount: Int, kept: Range<Int>) throws -> [Int] {
+        let endFrame = min(frameCount, kept.upperBound)
+        guard endFrame > 0 else { return [] }
+        var state = try makeState()
         let encoderStep = try MLMultiArray(shape: [1, NSNumber(value: encoderHidden), 1], dataType: .float32)
         let target = try MLMultiArray(shape: [1, 1], dataType: .int32)
         let targetLength = try Self.scalar(1)
@@ -152,7 +151,7 @@ final class ParakeetTranscriber: @unchecked Sendable {
         }
 
         // The blank symbol doubles as start-of-sequence and primes the prediction network.
-        if state.predictorOutput == nil { try runDecoder(blankId) }
+        try runDecoder(blankId)
 
         let frameStride = frames.strides[1].intValue
         let timeStride = frames.strides[2].intValue
@@ -164,7 +163,7 @@ final class ParakeetTranscriber: @unchecked Sendable {
         var time = 0
         var lastEmissionTime = -1
         var emissionsAtTime = 0
-        while time < frameCount {
+        while time < endFrame {
             for index in 0..<encoderHidden {
                 destination[index * stepStride] = source[index * frameStride + time * timeStride]
             }
@@ -176,7 +175,7 @@ final class ParakeetTranscriber: @unchecked Sendable {
                 continue
             }
 
-            tokens.append(token)
+            if time >= kept.lowerBound { tokens.append(token) }
             try runDecoder(token)
 
             if time == lastEmissionTime {

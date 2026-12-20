@@ -101,7 +101,8 @@ instead and you open the app yourself.
 
 ### Test checklist
 
-- [ ] Keyboard mode: short dictation, long dictation (> 15 s), German and English mixed
+- [ ] Keyboard mode: short dictation, long dictation (> 15 s) without pauses (no words missing), German and English mixed
+- [ ] Keyboard mode: delete the full stop after a dictation, dictate again → continues in lowercase (nouns and names stay capitalized)
 - [ ] App mode: jump to the app, switch back, dictate, several dictations in a row
 - [ ] App mode: end the session in the app → the keyboard jumps to the app again on the next dictation
 - [ ] App mode: music keeps playing, phone call during the session, connecting AirPods
@@ -136,8 +137,13 @@ instead and you open the app yourself.
   iOS shows the standard keyboard again. In that case, switch to *In the App* in the app.
 - **First launch:** The very first time the model loads, iOS prepares it for the Neural Engine.
   This can take a few seconds; after that it is fast.
-- **Long dictations** are split at speech pauses into sections shorter than 15 seconds. The text
-  therefore appears section by section while you speak, and the rest after *Stop*.
+- **Long dictations** are split at speech pauses into sections of 6 to 10.5 seconds. Each
+  section is recognized together with 2 seconds of audio before and after it, so no words get
+  lost at the cuts. The text therefore appears section by section while you speak (each about
+  2 seconds behind), and the rest after *Stop*.
+- **Continuing a sentence:** A dictation starts with a capital letter after `.`, `!`, `?`, at the
+  start of a line or in an empty field, and in lowercase after anything else, so you can delete
+  a full stop and keep dictating. German nouns, names, "I" and acronyms keep their capital.
 
 ## Structure
 
@@ -153,11 +159,12 @@ iDiktat/                           main app
 iDiktatKeyboard/
   KeyboardViewController.swift     keyboard: dictation, both modes, inserting text
   TypingKeyboardView.swift         typing keyboard (DE/EN) in the style of the iOS keyboard
+  DictationJoiner.swift            fits dictated text to the text before the cursor
   WebAudioCapture.swift            hidden WebView + getUserMedia → 16 kHz PCM
 Shared/                            used by both app and keyboard
   ParakeetTranscriber.swift        Parakeet v3 recognition, Core ML only
   TranscriptionWorker.swift        model + queue for recognition
-  DictationSegmenter.swift         splits long recordings at speech pauses
+  DictationSegmenter.swift         splits long recordings into overlapping windows
   AppBridge.swift                  local connection app ↔ keyboard (App Group)
 *.xcstrings                        String Catalogs: English texts with German translation
 Config/                            Info.plists (with build number), entitlements (App Group), xcconfigs (signing)

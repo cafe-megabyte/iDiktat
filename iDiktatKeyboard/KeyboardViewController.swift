@@ -22,6 +22,8 @@ final class KeyboardViewController: UIInputViewController {
     private var mode: AppBridge.Mode?
     private var activity = Activity.idle
     private var insertedAnything = false
+    /// The text inserted last in the current dictation.
+    private var lastInserted = ""
     private var lastStatusUpdate = Date.distantPast
 
     private enum Activity: Equatable {
@@ -230,17 +232,18 @@ final class KeyboardViewController: UIInputViewController {
 
     private func beginInserting() {
         insertedAnything = false
+        lastInserted = ""
         lastStatusUpdate = .distantPast
     }
 
     private func insert(_ text: String) {
         guard !text.isEmpty else { return }
-        var text = text
-        if !insertedAnything, let before = textDocumentProxy.documentContextBeforeInput,
-           let last = before.last, !last.isWhitespace {
-            text = " " + text
-        }
+        let text = insertedAnything
+            ? DictationJoiner.next(text, afterPiece: lastInserted)
+            : DictationJoiner.first(text, after: textDocumentProxy.documentContextBeforeInput)
+        guard !text.isEmpty else { return }
         textDocumentProxy.insertText(text)
+        lastInserted = text
         insertedAnything = true
         typingKeyboard.updateAutoShift()
     }
@@ -261,7 +264,6 @@ final class KeyboardViewController: UIInputViewController {
         pendingSegments = 0
         capturedSamples = 0
         beginInserting()
-        worker.beginDictation()
         activity = .recording
         capture.start()
         setStatus(.statusMicrophoneStarting)
@@ -295,10 +297,10 @@ final class KeyboardViewController: UIInputViewController {
         render()
     }
 
-    private func transcribe(_ samples: [Float]) {
+    private func transcribe(_ piece: DictationSegmenter.Piece) {
         let generation = generation
         pendingSegments += 1
-        worker.transcribe(samples) { [weak self] result in
+        worker.transcribe(piece) { [weak self] result in
             MainActor.assumeIsolated { self?.finishedSegment(result, generation: generation) }
         }
     }
