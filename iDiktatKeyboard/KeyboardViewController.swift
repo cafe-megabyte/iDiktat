@@ -248,6 +248,15 @@ final class KeyboardViewController: UIInputViewController {
         typingKeyboard.updateAutoShift()
     }
 
+    /// Fits the end of the dictation to the text after the cursor (see `DictationJoiner.ending`).
+    private func finishInserting() {
+        guard insertedAnything else { return }
+        let ending = DictationJoiner.ending(of: lastInserted, before: textDocumentProxy.documentContextAfterInput)
+        if ending.dropFullStop { textDocumentProxy.deleteBackward() }
+        if ending.addSpace { textDocumentProxy.insertText(" ") }
+        if ending != DictationJoiner.Ending() { typingKeyboard.updateAutoShift() }
+    }
+
     // MARK: - Keyboard mode: dictation
 
     private func startKeyboardDictation() {
@@ -288,6 +297,7 @@ final class KeyboardViewController: UIInputViewController {
         guard activity == .recording else { return }
         if let rest = segmenter.finish() { transcribe(rest) }
         if pendingSegments == 0 {
+            finishInserting()
             activity = .idle
             setStatus(reason == "stopped" ? .statusNothingRecognized : .statusRecordingEnded(reason))
         } else {
@@ -316,6 +326,7 @@ final class KeyboardViewController: UIInputViewController {
             setStatus(.statusRecognitionFailed(error.localizedDescription))
         }
         if activity == .finishing && pendingSegments == 0 {
+            finishInserting()
             activity = .idle
             if case .success = result { setStatus(insertedAnything ? .statusInserted : .statusNothingRecognized) }
             render()
@@ -370,6 +381,7 @@ final class KeyboardViewController: UIInputViewController {
         case .transcribing:
             setStatus(.statusRecognizing)
         case .finished:
+            finishInserting()
             finishAppDictation(status: insertedAnything ? .statusInserted : .statusNothingRecognized)
         case .failed:
             finishAppDictation(status: .statusAppFailed(state.message ?? String(localized: .unknownError)))

@@ -34,6 +34,26 @@ enum DictationJoiner {
         return String(start.dropFirst())
     }
 
+    /// What to change at the end of a dictation, given the text it was inserted before.
+    struct Ending: Equatable {
+        /// Remove the full stop the model put at the end.
+        var dropFullStop = false
+        /// Add a space, because a word follows right after the cursor.
+        var addSpace = false
+    }
+
+    /// The model ends every dictation with a full stop. When more text follows on the same line
+    /// (the user replaced or inserted a word inside a sentence), that full stop goes; `?` and `!`
+    /// stay, because the model only writes them when it heard them. A line break or nothing at
+    /// all after the cursor ends the dictation as it is.
+    static func ending(of inserted: String, before after: String?) -> Ending {
+        let rest = (after ?? "").drop(while: { $0 == " " || $0 == "\t" })
+        guard let next = rest.first, !next.isNewline else { return Ending() }
+        let endsWithFullStop = inserted.hasSuffix(".") && !inserted.hasSuffix("..")
+        let wordFollows = after?.first.map { $0.isLetter || $0.isNumber } ?? false
+        return Ending(dropFullStop: endsWithFullStop, addSpace: wordFollows)
+    }
+
     private static let sentenceEnds: Set<Character> = [".", "!", "?"]
     /// Closing quotes and brackets after a full stop still end the sentence: `."` or `.)`.
     private static let closingMarks: Set<Character> = ["\"", "'", "”", "’", "“", "«", "»", ")", "]"]

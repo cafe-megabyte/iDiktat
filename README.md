@@ -103,6 +103,7 @@ instead and you open the app yourself.
 
 - [ ] Keyboard mode: short dictation, long dictation (> 15 s) without pauses (no words missing), German and English mixed
 - [ ] Keyboard mode: delete the full stop after a dictation, dictate again → continues in lowercase (nouns and names stay capitalized)
+- [ ] Keyboard mode: double-tap a word inside a sentence, dictate it again → no full stop after it, exactly one space
 - [ ] App mode: jump to the app, switch back, dictate, several dictations in a row
 - [ ] App mode: end the session in the app → the keyboard jumps to the app again on the next dictation
 - [ ] App mode: music keeps playing, phone call during the session, connecting AirPods
@@ -144,6 +145,9 @@ instead and you open the app yourself.
 - **Continuing a sentence:** A dictation starts with a capital letter after `.`, `!`, `?`, at the
   start of a line or in an empty field, and in lowercase after anything else, so you can delete
   a full stop and keep dictating. German nouns, names, "I" and acronyms keep their capital.
+- **Replacing a word:** When more text follows the cursor on the same line (for example after
+  selecting a misrecognized word and dictating it again), the full stop at the end of the
+  dictation is left out, and a space is added if a word follows directly. `?` and `!` stay.
 
 ## Structure
 
