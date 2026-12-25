@@ -143,8 +143,8 @@ instead and you open the app yourself.
   lost at the cuts. The text therefore appears section by section while you speak (each about
   2 seconds behind), and the rest after *Stop*.
 - **Continuing a sentence:** A dictation starts with a capital letter after `.`, `!`, `?`, at the
-  start of a line or in an empty field, and in lowercase after anything else, so you can delete
-  a full stop and keep dictating. German nouns, names, "I" and acronyms keep their capital.
+  start of a line, after a list marker (`- ` or `* ` at the start of a line) or in an empty field,
+  and in lowercase after anything else, so you can delete a full stop and keep dictating. German nouns, names, "I" and acronyms keep their capital.
 - **Replacing a word:** When more text follows the cursor on the same line (for example after
   selecting a misrecognized word and dictating it again), the full stop at the end of the
   dictation is left out, and a space is added if a word follows directly. `?` and `!` stay.

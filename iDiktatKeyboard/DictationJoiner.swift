@@ -18,7 +18,8 @@ enum DictationJoiner {
         let decisive = before.reversed()
             .drop(while: { $0 == " " || $0 == "\t" })
             .first(where: { !closingMarks.contains($0) })
-        let startsSentence = decisive.map { sentenceEnds.contains($0) || $0.isNewline } ?? true
+        let startsSentence = startsListItem(before)
+            || decisive.map { sentenceEnds.contains($0) || $0.isNewline } ?? true
 
         let fitted = startsSentence ? capitalizingFirstLetter(words) : lowercasingFirstWord(words, context: before)
         if let last = before.last, !last.isWhitespace { return " " + fitted }
@@ -58,6 +59,13 @@ enum DictationJoiner {
     /// Closing quotes and brackets after a full stop still end the sentence: `."` or `.)`.
     private static let closingMarks: Set<Character> = ["\"", "'", "”", "’", "“", "«", "»", ")", "]"]
     private static let punctuation: Set<Character> = [".", ",", ";", ":", "!", "?"]
+
+    /// True if the cursor's line holds only a list marker (`- ` or `* `). A dash inside a sentence
+    /// does not count: the sentence goes on after it.
+    private static func startsListItem(_ before: String) -> Bool {
+        let line = before.suffix(from: before.lastIndex(where: \.isNewline).map(before.index(after:)) ?? before.startIndex)
+        return ["-", "*"].contains(line.trimmingCharacters(in: .whitespaces))
+    }
 
     private static func capitalizingFirstLetter(_ text: String) -> String {
         guard let index = text.firstIndex(where: { $0.isLetter }) else { return text }
