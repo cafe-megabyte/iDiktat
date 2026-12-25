@@ -10,3 +10,6 @@ Models/Parakeet/
 
 # Personal signing settings (team ID), see Config/Signing.example.xcconfig.
 Config/Signing.xcconfig
+
+# Build number, written before every build (see Config/Version.xcconfig)
+Config/BuildNumber.xcconfig

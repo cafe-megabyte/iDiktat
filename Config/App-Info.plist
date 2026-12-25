@@ -2,28 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <!-- This file is run through the C preprocessor (INFOPLIST_PREPROCESS = YES). -->
-    <!-- Outside double-quoted text, a double slash starts a C comment and a single quote a -->
-    <!-- character literal. Avoid both in comments and values. -->
-    <key>CFBundleDevelopmentRegion</key>
-    <string>$(DEVELOPMENT_LANGUAGE)</string>
+    <!-- Xcode adds the standard keys (GENERATE_INFOPLIST_FILE = YES), including the version and the -->
+    <!-- build number from Version.xcconfig. -->
     <key>CFBundleDisplayName</key>
     <string>iDiktat</string>
-    <key>CFBundleExecutable</key>
-    <string>$(EXECUTABLE_NAME)</string>
-    <key>CFBundleIdentifier</key>
-    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
-    <key>CFBundleInfoDictionaryVersion</key>
-    <string>6.0</string>
-    <key>CFBundleName</key>
-    <string>$(PRODUCT_NAME)</string>
-    <key>CFBundlePackageType</key>
-    <string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
-    <key>CFBundleShortVersionString</key>
-    <string>$(MARKETING_VERSION)</string>
-    <!-- Build number: timestamp from the target Generate Build Number. -->
-    <key>CFBundleVersion</key>
-    <string>BUILD_NUMBER_VALUE</string>
     <!-- The keyboard opens the URL scheme idiktat (host session) to start a session. -->
     <key>CFBundleURLTypes</key>
     <array>
